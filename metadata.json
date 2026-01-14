@@ -1,0 +1,12 @@
+{
+  "name": "Copy of SPIPHYSIC.COM",
+  "short_name": "SPI Physic",
+  "description": "AI-Powered ARDMS SPI Study Guide",
+  "start_url": "/",
+  "display": "standalone",
+  "theme_color": "#020617",
+  "background_color": "#020617",
+  "requestFramePermissions": [
+    "microphone"
+  ]
+}
