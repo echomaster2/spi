@@ -4,6 +4,7 @@ import { AppView, Topic, QuizMode, GamificationState, UserProgress, UserProfile 
 import { TOPICS, CURRICULUM_ORDER } from '../constants';
 import { generateDailyInsight } from '../services/geminiService';
 import { getGameState, getUserProfile, getDailyInsight, saveDailyInsight, getProgress } from '../services/persistenceService';
+import { checkPaymentSuccess } from '../services/stripeService';
 import { HarveyAvatar } from '../components/HarveyAvatar';
 import { audioService } from '../services/audioService';
 
@@ -17,12 +18,22 @@ export const Home: React.FC<HomeProps> = ({ onNavigate }) => {
   const [profile, setProfile] = useState<UserProfile>(getUserProfile());
   const [dailyInsight, setDailyInsightState] = useState<string>('');
   const [hoveredTopic, setHoveredTopic] = useState<Topic | null>(null);
+  const [paymentCelebration, setPaymentCelebration] = useState(false);
 
   useEffect(() => {
     setProgress(getProgress());
     setGame(getGameState());
     setProfile(getUserProfile());
     loadDailyInsight();
+
+    // Check if we just returned from a successful Stripe sync
+    if (checkPaymentSuccess()) {
+      audioService.playLevelUp();
+      setPaymentCelebration(true);
+      // Clean URL to prevent repeated celebration
+      window.history.replaceState({}, document.title, window.location.pathname);
+      setTimeout(() => setPaymentCelebration(false), 8000);
+    }
   }, []);
 
   const loadDailyInsight = async () => {
@@ -46,6 +57,20 @@ export const Home: React.FC<HomeProps> = ({ onNavigate }) => {
     <div className="flex-1 overflow-y-auto custom-scrollbar bg-slate-950 pb-40">
       <div className="max-w-[1600px] mx-auto p-6 md:p-14 lg:p-24 space-y-16 animate-in fade-in duration-1000">
         
+        {/* Payment Celebration HUD */}
+        {paymentCelebration && (
+            <div className="bg-teal-500/10 border-2 border-teal-500 p-8 rounded-[3rem] animate-in zoom-in-95 duration-500 flex flex-col md:flex-row items-center gap-8 shadow-[0_0_50px_rgba(20,184,166,0.2)]">
+                <div className="w-16 h-16 bg-teal-500 rounded-2xl flex items-center justify-center text-white shadow-xl animate-bounce">
+                    <i className="fas fa-check-double text-2xl"></i>
+                </div>
+                <div className="text-center md:text-left flex-1">
+                    <h3 className="text-2xl font-black text-white uppercase italic tracking-tight">Neural Sync Success</h3>
+                    <p className="text-slate-400 font-serif italic">"Your high-tier logic nodes are now fully unlocked. Welcome to the elite core, student."</p>
+                </div>
+                <button onClick={() => setPaymentCelebration(false)} className="px-6 py-2 bg-white/5 hover:bg-white/10 text-slate-500 rounded-xl text-[8px] font-black uppercase tracking-widest transition-all">Dismiss</button>
+            </div>
+        )}
+
         {/* Command Deck Header */}
         <div className="flex flex-col lg:flex-row gap-12 items-start lg:items-center justify-between">
            <div className="flex items-center gap-10 w-full lg:w-auto">
@@ -69,6 +94,28 @@ export const Home: React.FC<HomeProps> = ({ onNavigate }) => {
               <StatPill icon="fa-brain" label="Global Sync" value={`${avgMastery}%`} color="text-medical-400" />
               <StatPill icon="fa-coins" label="Neural Bits" value={game.bits} color="text-teal-400" />
            </div>
+        </div>
+
+        {/* PROMINENT AFFILIATE CALL TO ACTION */}
+        <div className="relative group overflow-hidden rounded-[4rem] border-2 border-teal-500/30 bg-gradient-to-r from-teal-900/20 to-slate-900/40 p-10 md:p-16 shadow-[0_0_50px_rgba(20,184,166,0.15)]">
+            <div className="absolute top-0 right-0 p-12 opacity-[0.05] pointer-events-none group-hover:scale-110 transition-transform duration-1000">
+                <i className="fas fa-rocket text-[250px] text-teal-400 -rotate-12"></i>
+            </div>
+            <div className="relative z-10 flex flex-col lg:flex-row items-center justify-between gap-10">
+                <div className="flex-1 space-y-6">
+                    <div className="inline-flex items-center gap-2 px-3 py-1 bg-teal-400 text-black rounded-full text-[8px] font-black uppercase tracking-widest">Revenue Opportunity</div>
+                    <h2 className="text-4xl md:text-6xl font-display font-black text-white uppercase italic tracking-tighter">Become a <span className="text-teal-400">Neural Partner.</span></h2>
+                    <p className="text-slate-300 text-lg md:text-xl font-serif italic max-w-2xl">
+                      "Help sonsographers worldwide master physics. Earn up to 50% commission for every sync cycle established through your link."
+                    </p>
+                </div>
+                <button 
+                  onClick={() => onNavigate(AppView.AFFILIATE)}
+                  className="shrink-0 px-12 py-6 bg-teal-500 hover:bg-teal-400 text-white rounded-3xl font-black uppercase text-xs tracking-[0.3em] shadow-2xl transition-all hover:scale-105 active:scale-95 flex items-center gap-4"
+                >
+                  Apply for Partner Node <i className="fas fa-arrow-right"></i>
+                </button>
+            </div>
         </div>
 
         {/* Deployment Sector Map */}
@@ -137,8 +184,8 @@ export const Home: React.FC<HomeProps> = ({ onNavigate }) => {
                 <div className="flex items-center gap-6">
                     <div className="w-14 h-14 rounded-2xl bg-slate-800 flex items-center justify-center text-teal-400 border border-teal-500/20 shadow-xl"><i className="fas fa-robot text-xl"></i></div>
                     <div>
-                        <p className="text-[10px] font-black text-slate-500 uppercase tracking-widest mb-1">Knowledge Core v4.2</p>
-                        <p className="text-xs text-slate-400 font-bold uppercase tracking-widest">Protocol status: optimal</p>
+                        <p className="text-[10px] font-black text-slate-500 uppercase tracking-widest mb-1">Knowledge Core v5.1</p>
+                        <p className="text-xs text-slate-400 font-bold uppercase tracking-widest">Protocol status: optimal (2026_READY)</p>
                     </div>
                 </div>
             </div>
@@ -149,7 +196,7 @@ export const Home: React.FC<HomeProps> = ({ onNavigate }) => {
                     <i className="fas fa-radiation mr-3 animate-pulse"></i> Lockdown Simulator
                 </h4>
                 <h3 className="text-4xl md:text-5xl font-display font-black text-white leading-none uppercase mb-8 italic">Full Mock<br/>Deployment</h3>
-                <p className="text-slate-500 text-lg leading-relaxed mb-12 max-w-sm">Strips the interface to raw Pearson VUE specifications. No Navigator. High stakes. Pure physics endurance.</p>
+                <p className="text-slate-500 text-lg leading-relaxed mb-12 max-w-sm">Strips the interface to raw Pearson VUE 2026 specifications. No Navigator. High stakes. Pure physics endurance.</p>
                 <button 
                     onClick={() => onNavigate(AppView.QUIZ, Topic.ALL, QuizMode.REGISTRY_SIM)}
                     className="w-full py-6 bg-orange-600 hover:bg-orange-500 text-white rounded-3xl font-black uppercase text-[11px] tracking-[0.4em] transition-all shadow-2xl shadow-orange-500/20 active:scale-95 flex items-center justify-center gap-4"

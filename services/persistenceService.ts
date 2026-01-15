@@ -12,6 +12,7 @@ const PROFILE_KEY = 'spi_user_profile_v1';
 const DAILY_INSIGHT_KEY = 'spi_daily_insight_v1';
 const READINESS_REPORT_KEY = 'spi_readiness_report_v1';
 const REPAIR_BRIEFING_KEY = 'spi_repair_briefing_v1';
+const MEDIA_OVERRIDES_KEY = 'spi_media_overrides_v1';
 const TOPIC_SESSION_PREFIX = 'spi_topic_session_';
 const CONTENT_CACHE_KEY_PREFIX = 'spi_content_cache_';
 const AUDIO_SESSION_CACHE_PREFIX = 'spi_audio_session_';
@@ -47,6 +48,21 @@ const INITIAL_GAME_STATE: GamificationState = {
   achievements: [],
   dailyQuests: [],
   questRefreshDate: ''
+};
+
+export const getMediaOverrides = (): Record<string, string> => {
+  const stored = localStorage.getItem(MEDIA_OVERRIDES_KEY);
+  return stored ? JSON.parse(stored) : {};
+};
+
+export const setMediaOverride = (id: string, url: string) => {
+  const current = getMediaOverrides();
+  if (url === '') {
+    delete current[id];
+  } else {
+    current[id] = url;
+  }
+  localStorage.setItem(MEDIA_OVERRIDES_KEY, JSON.stringify(current));
 };
 
 export const getGameState = (): GamificationState => {
@@ -203,7 +219,6 @@ export const getTopicSession = (topic: Topic): { subTopicId: string, mode: strin
   return stored ? JSON.parse(stored) : null;
 };
 
-// Added saveLessonProgress and getLessonProgress to track scene completion within a lecture
 export const saveLessonProgress = (subTopicId: string, completedScenes: number[]) => {
   try {
     const stored = localStorage.getItem(LESSON_SCENE_KEY);
@@ -388,7 +403,6 @@ export const clearAllCaches = async () => {
   return true; 
 };
 
-// Fixed missing exports for UI state and cloud sync
 export const saveChatDraft = (topic: Topic, draft: string) => localStorage.setItem('spi_chat_draft_' + topic, draft);
 export const getChatDraft = (topic: Topic) => localStorage.getItem('spi_chat_draft_' + topic) || '';
 export const saveCommandDraft = (draft: string) => localStorage.setItem('spi_command_draft', draft);

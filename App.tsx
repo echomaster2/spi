@@ -6,22 +6,32 @@ import { QuizPage } from './pages/QuizPage';
 import { FlashcardsPage } from './pages/Flashcards';
 import { VaultPage } from './pages/VaultPage';
 import { GlossaryPage } from './pages/GlossaryPage';
+import { AffiliatePage } from './pages/AffiliatePage';
+import { DocumentsPage } from './pages/DocumentsPage';
 import { NeuroDeck } from './components/NeuroDeck';
 import { Sidebar } from './components/Sidebar';
 import { OnboardingTutorial } from './components/OnboardingTutorial';
 import { CinematicTransition } from './components/CinematicTransition';
 import { AchievementToast } from './components/AchievementToast';
 import { CommandCenter } from './components/CommandCenter';
+import { AdminPanel } from './components/AdminPanel';
+import { LandingPage } from './pages/LandingPage';
 import { AppView, Topic, QuizMode, UserProfile, Achievement } from './types';
 import { IntroAnimation } from './components/IntroAnimation';
 import { saveAppState, getAppState, getUserProfile, saveUserProfile, ACHIEVEMENTS, getProgress } from './services/persistenceService';
 import { DynamicBackground } from './components/DynamicBackground';
-import { audioService } from './services/audioService';
+import { audioService } from '../services/audioService';
 
 const App: React.FC = () => {
   const savedState = getAppState();
   const savedProfile = getUserProfile();
   
+  // Critical state: Has the user passed the Landing Page?
+  const [hasStarted, setHasStarted] = useState(false);
+  
+  // Logic: Check if onboarding is truly completed from disk
+  const isFullyOnboarded = savedProfile && savedProfile.onboardingCompleted && savedProfile.name;
+
   const [currentView, setCurrentView] = useState<AppView>(savedState?.currentView || AppView.HOME);
   const [currentTopic, setCurrentTopic] = useState<Topic | null>(savedState?.currentTopic || null);
   const [quizMode, setQuizMode] = useState<QuizMode>(savedState?.quizMode || QuizMode.STANDARD);
@@ -30,6 +40,7 @@ const App: React.FC = () => {
   const [showIntro, setShowIntro] = useState(true);
   const [activeAchievement, setActiveAchievement] = useState<Achievement | null>(null);
   const [isCommandOpen, setIsCommandOpen] = useState(false);
+  const [isAdminOpen, setIsAdminOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   
   const [transitionData, setTransitionData] = useState<{ title: string; subtitle: string } | null>(null);
@@ -47,6 +58,11 @@ const App: React.FC = () => {
       if (e.key === 'k' && (e.metaKey || e.ctrlKey)) {
         e.preventDefault();
         setIsCommandOpen(prev => !prev);
+      }
+      if (e.key === 'A' && (e.metaKey || e.ctrlKey) && e.shiftKey) {
+        e.preventDefault();
+        audioService.playSystemAlert();
+        setIsAdminOpen(prev => !prev);
       }
     };
     
@@ -88,14 +104,34 @@ const App: React.FC = () => {
   };
 
   const handleOnboardingComplete = (profile: UserProfile) => {
-    setUserProfile(profile);
     saveUserProfile(profile);
+    setUserProfile(profile);
+    setHasStarted(true); 
   };
 
+  // Intro Animation is the absolute first barrier if shown
+  if (showIntro) {
+    return <IntroAnimation onComplete={() => setShowIntro(false)} />;
+  }
+
+  // SCENARIO 1: Brand new user or no local profile data
+  if (!hasStarted && !isFullyOnboarded) {
+    return <LandingPage onStart={() => setHasStarted(true)} />;
+  }
+
+  // SCENARIO 2: User clicked "Begin" on Landing but has no profile yet
+  if (!isFullyOnboarded) {
+    return (
+      <div className="min-h-screen bg-slate-950 relative">
+        <DynamicBackground />
+        <OnboardingTutorial onComplete={handleOnboardingComplete} />
+      </div>
+    );
+  }
+
+  // SCENARIO 3: User is fully calibrated/onboarded
   return (
     <>
-      {showIntro && <IntroAnimation onComplete={() => setShowIntro(false)} />}
-      
       {activeAchievement && (
         <AchievementToast 
           achievement={activeAchievement} 
@@ -107,7 +143,9 @@ const App: React.FC = () => {
         <CinematicTransition 
           title={transitionData.title} 
           subtitle={transitionData.subtitle} 
-          onComplete={() => (window as any).pendingNav()}
+          onComplete={() => {
+            if ((window as any).pendingNav) (window as any).pendingNav();
+          }}
         />
       )}
 
@@ -125,15 +163,13 @@ const App: React.FC = () => {
         </div>
       )}
 
+      {isAdminOpen && <AdminPanel onClose={() => setIsAdminOpen(false)} />}
+
       <CommandCenter 
         isOpen={isCommandOpen} 
         onClose={() => setIsCommandOpen(false)} 
         onNavigate={handleNavigate} 
       />
-
-      {!userProfile.onboardingCompleted && !showIntro && (
-        <OnboardingTutorial onComplete={handleOnboardingComplete} />
-      )}
 
       <div className="min-h-screen w-full flex items-center justify-center bg-slate-950 font-sans text-slate-800 relative overflow-hidden">
         <DynamicBackground />
@@ -158,10 +194,17 @@ const App: React.FC = () => {
               {currentView === AppView.VAULT && <VaultPage onNavigate={handleNavigate} />}
               {currentView === AppView.GLOSSARY && <GlossaryPage onNavigate={handleNavigate} />}
               {currentView === AppView.NEURO_DECK && <NeuroDeck />}
+              {currentView === AppView.AFFILIATE && <AffiliatePage />}
+              {currentView === AppView.DOCUMENTS && <DocumentsPage />}
             </div>
 
             <button 
               onClick={() => { audioService.playClick(); setIsCommandOpen(true); }}
+              onContextMenu={(e) => { 
+                e.preventDefault(); 
+                audioService.playSystemAlert();
+                setIsAdminOpen(true);
+              }}
               className="fixed top-4 right-4 lg:top-auto lg:bottom-12 lg:right-12 w-12 h-12 md:w-16 md:h-16 bg-slate-900 text-medical-400 border-2 border-medical-500/20 rounded-2xl md:rounded-[2rem] shadow-[0_20px_50px_rgba(0,0,0,0.3)] flex items-center justify-center hover:scale-110 active:scale-95 transition-all z-[150] hover:bg-slate-950 group overflow-hidden"
               aria-label="Open Command Center"
             >

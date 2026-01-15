@@ -70,11 +70,6 @@ export const HarveyAvatar: React.FC<HarveyAvatarProps> = ({
             ))}
           </div>
 
-          {/* Mouth Section */}
-          {(isSmiling || isThinking) && (
-             <div className={`mt-4 w-12 h-4 border-b-2 rounded-full transition-all duration-500 opacity-60 ${current.main} ${isThinking ? 'animate-pulse' : ''}`}></div>
-          )}
-
           {/* Scanning Line */}
           <div className="absolute inset-0 pointer-events-none opacity-5 overflow-hidden">
              <div className="w-full h-1/2 bg-gradient-to-b from-white to-transparent animate-scan-line"></div>

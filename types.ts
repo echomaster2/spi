@@ -6,7 +6,9 @@ export enum AppView {
   FLASHCARDS = 'FLASHCARDS',
   VAULT = 'VAULT',
   GLOSSARY = 'GLOSSARY',
-  NEURO_DECK = 'NEURO_DECK'
+  NEURO_DECK = 'NEURO_DECK',
+  AFFILIATE = 'AFFILIATE',
+  DOCUMENTS = 'DOCUMENTS'
 }
 
 export enum Topic {
@@ -114,7 +116,6 @@ export interface MissedQuestion {
   timestamp: string;
 }
 
-// Fixed: Added completedChallenges and vaultedMnemonics to resolve persistenceService errors
 export interface UserProgress {
   [key: string]: {
     attempts: number;
@@ -165,7 +166,6 @@ export interface Achievement { id: string; title: string; description: string; i
 export interface DailyQuest { id: string; label: string; target: number; current: number; completed: boolean; rewardBits: number; }
 export interface DailyInsight { text: string; timestamp: number; }
 
-// Fixed: Added missing types to resolve various compilation errors in constants.ts, geminiService.ts, and UI components
 export interface TopicMetadata {
   id: Topic;
   icon: string;

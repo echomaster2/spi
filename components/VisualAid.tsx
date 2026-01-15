@@ -1,6 +1,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { audioService } from '../services/audioService';
+import { getMediaOverrides } from '../services/persistenceService';
 
 interface VisualAidProps {
   id: string;
@@ -10,6 +11,9 @@ interface VisualAidProps {
 
 export const VisualAid: React.FC<VisualAidProps> = ({ id, caption, initialParams = {} }) => {
   const cleanId = id.toLowerCase().trim();
+  const overrides = getMediaOverrides();
+  const hasOverride = !!overrides[cleanId];
+  
   const [params, setParams] = useState<Record<string, number>>({
     frequency: initialParams['frequency'] || 5,
     cycles: initialParams['cycles'] || 3,
@@ -30,6 +34,27 @@ export const VisualAid: React.FC<VisualAidProps> = ({ id, caption, initialParams
   };
 
   const renderInteractiveDiagram = () => {
+    // Check for admin override first
+    if (hasOverride) {
+      return (
+        <div className="flex flex-col items-center">
+          <div className="w-full aspect-video bg-black/60 rounded-3xl overflow-hidden border border-white/10 flex items-center justify-center relative">
+            <img 
+              src={overrides[cleanId]} 
+              alt={cleanId} 
+              className="max-w-full max-h-full object-contain"
+              onError={(e) => {
+                (e.target as HTMLImageElement).style.display = 'none';
+              }}
+            />
+            <div className="absolute top-4 right-4 px-3 py-1 bg-red-500 text-white text-[8px] font-black uppercase rounded-lg shadow-lg">
+              Media Override Active
+            </div>
+          </div>
+        </div>
+      );
+    }
+
     // 1. Wavelength / Waveform Lab
     if (cleanId.includes('wavelength') || cleanId.includes('wave')) {
       return (

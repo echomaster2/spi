@@ -18,6 +18,9 @@ export const DynamicBackground: React.FC = () => {
   const [isSyncing, setIsSyncing] = useState(false);
   const [nodes, setNodes] = useState<Node[]>([]);
   const [activeNode, setActiveNode] = useState<string | null>(null);
+  
+  // New state for bot movement mode
+  const [isStationary, setIsStationary] = useState(false);
 
   // Initialize background nodes
   useEffect(() => {
@@ -40,18 +43,30 @@ export const DynamicBackground: React.FC = () => {
 
     let animationFrameId: number;
     const updateLoop = () => {
-      // Harvey smooth follow
-      const targetX = mousePos.x;
-      const targetY = mousePos.y;
+      if (isStationary) {
+        // Stationary target: Bottom Left anchor
+        const targetX = 120;
+        const targetY = window.innerHeight - 120;
+        
+        const dx = targetX - harveyPos.current.x;
+        const dy = targetY - harveyPos.current.y;
+        
+        harveyPos.current.x += dx * 0.05;
+        harveyPos.current.y += dy * 0.05;
+      } else {
+        // Follow target: Mouse with 80px offset
+        const targetX = mousePos.x + 80; 
+        const targetY = mousePos.y + 80;
+        
+        const dx = targetX - harveyPos.current.x;
+        const dy = targetY - harveyPos.current.y;
+        
+        harveyPos.current.x += dx * 0.025;
+        harveyPos.current.y += dy * 0.025;
+      }
       
-      const dx = targetX - harveyPos.current.x;
-      const dy = targetY - harveyPos.current.y;
-      
-      const floatX = Math.sin(Date.now() / 1200) * 20;
-      const floatY = Math.cos(Date.now() / 1800) * 25;
-
-      harveyPos.current.x += dx * 0.04;
-      harveyPos.current.y += dy * 0.04;
+      const floatX = Math.sin(Date.now() / 1500) * 30;
+      const floatY = Math.cos(Date.now() / 2000) * 35;
 
       const currentX = harveyPos.current.x + floatX;
       const currentY = harveyPos.current.y + floatY;
@@ -62,17 +77,14 @@ export const DynamicBackground: React.FC = () => {
       setNodes(prev => prev.map(n => {
         let nx = n.x + n.vx;
         let ny = n.y + n.vy;
-        
-        // Bounce off bounds
         if (nx < 5 || nx > 95) n.vx *= -1;
         if (ny < 5 || ny > 95) n.vy *= -1;
-        
         return { ...n, x: nx, y: ny };
       }));
 
       // Find nearest node for interaction
       let nearest: string | null = null;
-      let minDist = 300; // Activation distance in pixels
+      let minDist = 300; 
       
       nodes.forEach(n => {
         const nx = (n.x / 100) * window.innerWidth;
@@ -95,13 +107,24 @@ export const DynamicBackground: React.FC = () => {
       window.removeEventListener('mousemove', handleMouseMove);
       cancelAnimationFrame(animationFrameId);
     };
-  }, [mousePos, nodes]);
+  }, [mousePos, nodes, isStationary]);
 
   return (
-    <div className="fixed inset-0 pointer-events-none z-0 overflow-hidden select-none bg-slate-950">
+    <div className="fixed inset-0 pointer-events-none z-[2000] overflow-hidden select-none">
       
-      {/* Neural Network Grid with Perspective */}
-      <div className="absolute inset-0 opacity-[0.05]"
+      {/* Bot Mode Toggle - Interactive Control */}
+      <div className="absolute bottom-28 left-6 pointer-events-auto z-[2100] hidden lg:block">
+        <button 
+          onClick={() => setIsStationary(!isStationary)}
+          className="flex items-center gap-3 px-4 py-2 bg-slate-900/80 border border-white/10 rounded-full text-[8px] font-black text-slate-400 uppercase tracking-widest hover:text-medical-400 transition-all backdrop-blur-md shadow-xl"
+        >
+          <i className={`fas ${isStationary ? 'fa-anchor' : 'fa-wand-sparkles'}`}></i>
+          {isStationary ? 'Stationary Mode' : 'Follow Mode'}
+        </button>
+      </div>
+
+      {/* Background Layer: Neural Network Grid */}
+      <div className="absolute inset-0 opacity-[0.05] z-0"
            style={{
              backgroundImage: `linear-gradient(#0ea5e9 1px, transparent 1px), linear-gradient(90deg, #0ea5e9 1px, transparent 1px)`,
              backgroundSize: '80px 80px',
@@ -131,8 +154,6 @@ export const DynamicBackground: React.FC = () => {
                 Analyzing {node.label}
               </span>
             )}
-            
-            {/* Pulsing Aura for active node */}
             {isActive && (
               <div className="absolute inset-0 bg-medical-500/10 rounded-full blur-2xl animate-pulse"></div>
             )}
@@ -142,7 +163,7 @@ export const DynamicBackground: React.FC = () => {
 
       {/* Interaction Beam / Sync Line */}
       {activeNode && (
-        <svg className="absolute inset-0 w-full h-full overflow-visible opacity-30">
+        <svg className="absolute inset-0 w-full h-full overflow-visible opacity-30 z-20">
           <defs>
             <linearGradient id="beamGradient" x1="0%" y1="0%" x2="100%" y2="0%">
               <stop offset="0%" stopColor="#0ea5e9" stopOpacity="0" />
@@ -155,7 +176,6 @@ export const DynamicBackground: React.FC = () => {
             const ny = (n.y / 100) * window.innerHeight;
             return (
               <g key={n.id}>
-                {/* Main Beam */}
                 <line 
                   x1={displayPos.x} y1={displayPos.y} 
                   x2={nx} y2={ny} 
@@ -164,7 +184,6 @@ export const DynamicBackground: React.FC = () => {
                   strokeDasharray="10 5" 
                   className="animate-beam-flow" 
                 />
-                {/* Connection Glow */}
                 <circle cx={nx} cy={ny} r="20" fill="rgba(45, 212, 191, 0.1)" className="animate-ping" />
               </g>
             );
@@ -172,24 +191,18 @@ export const DynamicBackground: React.FC = () => {
         </svg>
       )}
 
-      {/* Mini-Harvey Chassis */}
+      {/* Mini-Harvey Chassis (Foreground Bot - z-index 50) */}
       <div 
-        className="absolute transition-transform duration-300 ease-out z-20"
+        className="absolute transition-transform duration-300 ease-out z-50 pointer-events-none"
         style={{ 
           transform: `translate(${displayPos.x - 40}px, ${displayPos.y - 40}px)`,
         }}
       >
         <div className="relative group">
-          
-          {/* Harvey Head */}
           <div className={`w-24 h-20 bg-slate-950 border-2 rounded-[2rem] flex flex-col items-center justify-center shadow-[0_20px_60px_rgba(0,0,0,0.8)] transition-all duration-700
             ${isSyncing ? 'border-teal-400 shadow-[0_0_40px_rgba(20,184,166,0.2)]' : 'border-medical-500/20'}`}>
-            
-            {/* Internal Glow */}
             <div className={`absolute inset-0 opacity-10 transition-colors duration-700 rounded-[inherit]
               ${isSyncing ? 'bg-teal-400' : 'bg-medical-500'}`}></div>
-
-            {/* Eyes */}
             <div className="flex space-x-6 mb-2 relative z-10">
               {[1, 2].map(i => (
                 <div key={i} className={`w-3.5 h-3.5 rounded-full transition-all duration-700
@@ -198,13 +211,9 @@ export const DynamicBackground: React.FC = () => {
                 </div>
               ))}
             </div>
-
-            {/* Scanning Laser Line */}
             {isSyncing && (
               <div className="absolute inset-x-2 top-0 h-0.5 bg-teal-400/80 shadow-[0_0_10px_#2dd4bf] animate-scan-y z-20"></div>
             )}
-
-            {/* Status Panel Mini */}
             <div className="absolute -bottom-10 left-1/2 -translate-x-1/2 flex flex-col items-center space-y-1">
                <div className={`px-3 py-1 rounded-full bg-slate-900/90 border border-white/5 text-[7px] font-black uppercase tracking-widest transition-all duration-500
                  ${isSyncing ? 'text-teal-400 border-teal-500/30' : 'text-slate-600'}`}>
@@ -213,8 +222,6 @@ export const DynamicBackground: React.FC = () => {
                <div className="w-0.5 h-6 bg-gradient-to-b from-slate-800 to-transparent"></div>
             </div>
           </div>
-
-          {/* Orbital Data Bits */}
           {isSyncing && [...Array(4)].map((_, i) => (
             <div key={i} className="absolute inset-0 animate-orbit" style={{ animationDuration: `${3 + i}s`, animationDelay: `${i * 0.5}s` }}>
               <div className="w-1.5 h-1.5 bg-medical-500 rounded-full absolute -top-10 left-1/2 shadow-[0_0_10px_#0ea5e9]"></div>
@@ -223,7 +230,7 @@ export const DynamicBackground: React.FC = () => {
         </div>
       </div>
 
-      {/* Floating Ambient Particles (Background Depth) */}
+      <div className="absolute inset-0 z-[5]">
       {[...Array(15)].map((_, i) => (
         <div 
           key={i}
@@ -238,6 +245,7 @@ export const DynamicBackground: React.FC = () => {
           }}
         ></div>
       ))}
+      </div>
 
       <style>{`
         @keyframes scan-y {
